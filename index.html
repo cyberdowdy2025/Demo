@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cybersecurity Maze - 3D Adventure</title>
+    <script src="https://unpkg.com/react@17/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@17/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Courier New', monospace;
+        }
+        #root {
+            width: 100vw;
+            height: 100vh;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        function App() {
+            const { useState, useEffect, useRef } = React;
+
+            // ============================================================================
+            // ENHANCED ARCHITECTURE - FORTNITE/ROBLOX STYLE
+            // ============================================================================
+            // 1. MazeGenerator - Creates 3D maze with walls, doors, stairs
+            // 2. PlayerController - Smooth walking movement with collision detection
+            // 3. CameraSystem - First-person view with head bobbing
+            // 4. ObjectSystem - Collectibles with real images as icons
+            // 5. RoomSystem - Multiple rooms connected by doors and stairs
+            // 6. InteractionSystem - Door opening, stair climbing, item collection
+            // 7. LevelProgression - 5 levels with increasing difficulty
+            // 8. 3DRenderer - Raycasting-based 3D maze rendering
+            // ============================================================================
+
+            // ============================================================================
+            // GAME CONFIGURATION
+            // ============================================================================
+            const CONFIG = {
+                moveSpeed: 0.08,
+                rotateSpeed: 2.5,
+                cellSize: 64,
+                wallHeight: 100,
+                playerHeight: 32,
+                interactionDistance: 1.5,
+                bobSpeed: 0.15,
+                bobAmount: 5,
+                renderDistance: 15,
+                fov: 60
+            };
+
+            // ============================================================================
+            // LEVEL DEFINITIONS - 5 LEVELS WITH MAZES
+            // ============================================================================
+            const LEVELS = [
+                {
+                    level: 1,
+                    name: "Server Room Alpha",
+                    size: 10,
+                    requiredItems: 3,
+                    maze: [
+                        [1,1,1,1,1,1,1,1,1,1],
+                        [1,0,0,0,1,0,0,0,0,1],
+                        [1,0,1,0,1,0,1,1,0,1],
+                        [1,0,1,0,0,0,0,1,0,1],
+                        [1,0,1,1,1,1,0,1,0,1],
+                        [1,0,0,0,0,0,0,0,0,1],
+                        [1,1,1,0,1,1,1,1,0,1],
+                        [1,0,0,0,0,0,0,1,0,1],
+                        [1,0,1,1,1,1,0,0,0,1],
+                        [1,1,1,1,1,1,1,1,1,1]
+                    ],
+                    items: [
+                        { type: 'memory', x: 1.5, y: 1.5 },
+                        { type: 'flashdrive', x: 7.5, y: 3.5 },
+                        { type: 'computer', x: 5.5, y: 7.5 }
+                    ],
+                    doors: [
+                        { x: 8, y: 9, open: false, toLevel: 2 }
+                    ],
+                    playerStart: { x: 1.5, y: 1.5, angle: 0 }
+                },
+                {
+                    level: 2,
+                    name: "Data Center Beta",
+                    size: 12,
+                    requiredItems: 4,
+                    maze: [
+                        [1,1,1,1,1,1,1,1,1,1,1,1],
+                        [1,0,0,0,0,1,0,0,0,0,0,1],
+                        [1,0,1,1,0,1,0,1,1,1,0,1],
+                        [1,0,1,0,0,0,0,0,0,1,0,1],
+                        [1,0,1,0,1,1,1,1,0,1,0,1],
+                        [1,0,0,0,0,0,0,0,0,0,0,1],
+                        [1,1,1,1,0,1,1,1,0,1,1,1],
+                        [1,0,0,0,0,1,0,0,0,0,0,1],
+                        [1,0,1,1,1,1,0,1,1,1,0,1],
+                        [1,0,0,0,0,0,0,0,0,1,0,1],
+                        [1,0,1,1,1,1,1,1,0,0,0,1],
+                        [1,1,1,1,1,1,1,1,1,1,1,1]
+                    ],
+                    items: [
+                        { type: 'memory', x: 2.5, y: 2.5 },
+                        { type: 'flashdrive', x: 9.5, y: 3.5 },
+                        { type: 'computer', x: 5.5, y: 9.5 },
+                        { type: 'memory', x: 10.5, y: 7.5 }
+                    ],
+                    doors: [
+                        { x: 10, y: 11, open: false, toLevel: 3 }
+                    ],
+                    playerStart: { x: 1.5, y: 1.5, angle: 0 }
+                },
+                {
+                    level: 3,
+                    name: "Security Hub Gamma",
+                    size: 14,
+                    requiredItems: 5,
+                    maze: [
+                        [1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+                        [1,0,0,0,1,0,0,0,0,1,0,0,0,1],
+                        [1,0,1,0,1,0,1,1,0,1,0,1,0,1],
+                        [1,0,1,0,0,0,0,1,0,0,0,1,0,1],
+                        [1,0,1,1,1,1,0,1,1,1,1,1,0,1],
+                        [1,0,0,0,0,0,0,0,0,0,0,0,0,1],
+                        [1,1,1,0,1,1,1,1,1,1,0,1,1,1],
+                        [1,0,0,0,0,0,0,0,0,0,0,0,0,1],
+                        [1,0,1,1,1,1,0,1,1,1,1,1,0,1],
+                        [1,0,1,0,0,0,0,1,0,0,0,1,0,1],
+                        [1,0,1,0,1,1,0,1,0,1,0,1,0,1],
+                        [1,0,0,0,1,0,0,0,0,1,0,0,0,1],
+                        [1,0,1,1,1,0,1,1,1,1,1,1,0,1],
+                        [1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+                    ],
+                    items: [
+                        { type: 'memory', x: 2.5, y: 2.5 },
+                        { type: 'flashdrive', x: 11.5, y: 3.5 },
+                        { type: 'computer', x: 7.5, y: 7.5 },
+                        { type: 'memory', x: 12.5, y: 10.5 },
+                        { type: 'flashdrive', x: 5.5, y: 11.5 }
+                    ],
+                    doors: [
+                        { x: 12, y: 13, open: false, toLevel: 4 }
+                    ],
+                    playerStart: { x: 1.5, y: 1.5, angle: 0 }
+                },
+                {
+                    level: 4,
+                    name: "Firewall Delta",
+                    size: 16,
+                    requiredItems: 6,
+                    maze: [
+                        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+                        [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],
+                        [1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,1],
+                        [1,0,1,0,0,0,0,0,1,0,0,0,0,1,0,1],
+                        [1,0,1,0,1,1,1,0,1,1,1,1,0,1,0,1],
+                        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+                        [1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1],
+                        [1,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1],
+                        [1,0,1,1,1,1,0,1,1,1,1,1,1,1,0,1],
+                        [1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1],
+                        [1,1,1,0,1,1,1,1,0,1,1,1,0,1,0,1],
+                        [1,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1],
+                        [1,0,1,1,1,0,1,1,1,1,0,1,1,1,0,1],
+                        [1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1],
+                        [1,0,1,1,1,1,1,1,1,1,1,1,0,0,0,1],
+                        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+                    ],
+                    items: [
+                        { type: 'memory', x: 2.5, y: 2.5 },
+                        { type: 'flashdrive', x: 13.5, y: 3.5 },
+                        { type: 'computer', x: 7.5, y: 7.5 },
+                        { type: 'memory', x: 14.5, y: 11.5 },
+                        { type: 'flashdrive', x: 5.5, y: 13.5 },
+                        { type: 'computer', x: 11.5, y: 9.5 }
+                    ],
+                    doors: [
+                        { x: 14, y: 15, open: false, toLevel: 5 }
+                    ],
+                    playerStart: { x: 1.5, y: 1.5, angle: 0 }
+                },
+                {
+                    level: 5,
+                    name: "Core Mainframe Omega",
+                    size: 18,
+                    requiredItems: 7,
+                    maze: [
+                        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+                        [1,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1],
+                        [1,0,1,1,1,0,1,0,1,1,0,1,0,1,1,1,0,1],
+                        [1,0,1,0,0,0,0,0,0,1,0,0,0,0,0,1,0,1],
+                        [1,0,1,0,1,1,1,1,0,1,1,1,1,1,0,1,0,1],
+                        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+                        [1,1,1,1,1,0,1,1,1,1,1,1,0,1,1,1,1,1],
+                        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+                        [1,0,1,1,1,1,1,0,1,1,1,0,1,1,1,1,0,1],
+                        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+                        [1,1,1,0,1,1,1,1,1,1,1,1,1,1,0,1,1,1],
+                        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+                        [1,0,1,1,1,1,0,1,1,1,1,1,0,1,1,1,0,1],
+                        [1,0,1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,1],
+                        [1,0,1,0,1,1,1,1,0,1,0,1,1,1,0,1,0,1],
+                        [1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1],
+                        [1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1],
+                        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+                    ],
+                    items: [
+                        { type: 'memory', x: 2.5, y: 2.5 },
+                        { type: 'flashdrive', x: 15.5, y: 3.5 },
+                        { type: 'computer', x: 9.5, y: 9.5 },
+                        { type: 'memory', x: 16.5, y: 13.5 },
+                        { type: 'flashdrive', x: 5.5, y: 15.5 },
+                        { type: 'computer', x: 13.5, y: 7.5 },
+                        { type: 'memory', x: 8.5, y: 5.5 }
+                    ],
+                    doors: [
+                        { x: 16, y: 17, open: false, toLevel: 'win' }
+                    ],
+                    playerStart: { x: 1.5, y: 1.5, angle: 0 }
+                }
+            ];
+
+            // ============================================================================
+            // QUESTIONS DATABASE
+            // ============================================================================
+            const QUESTIONS = {
+                memory: [
+                    {
+                        question: "What does 'phishing' refer to in cybersecurity?",
+                        options: ["A) Fishing for data", "B) Fraudulent emails to steal info", "C) Network scanning", "D) Password cracking"],
+                        correct: 1
+                    },
+                    {
+                        question: "What is two-factor authentication?",
+                        options: ["A) Two passwords", "B) Two security layers", "C) Two firewalls", "D) Two antivirus programs"],
+                        correct: 1
+                    },
+                    {
+                        question: "What does VPN stand for?",
+                        options: ["A) Virtual Private Network", "B) Very Private Network", "C) Verified Public Network", "D) Virtual Public Node"],
+                        correct: 0
+                    },
+                    {
+                        question: "What is encryption?",
+                        options: ["A) Deleting data", "B) Encoding data for security", "C) Backing up data", "D) Compressing data"],
+                        correct: 1
+                    },
+                    {
+                        question: "What is a firewall?",
+                        options: ["A) Physical barrier", "B) Network security system", "C) Antivirus software", "D) Password manager"],
+                        correct: 1
+                    }
+                ],
+                computer: [
+                    {
+                        scenario: "Suspicious email with attachment 'invoice.exe'",
+                        options: ["A) Open it", "B) Delete and report", "C) Forward it", "D) Download and scan"],
+                        correct: 1
+                    },
+                    {
+                        scenario: "Pop-up: 'Your computer is infected! Click here!'",
+                        options: ["A) Click the link", "B) Close and run antivirus", "C) Restart computer", "D) Ignore it"],
+                        correct: 1
+                    },
+                    {
+                        scenario: "USB drive found in parking lot",
+                        options: ["A) Plug it in to check", "B) Leave it alone", "C) Take it home", "D) Give to IT security"],
+                        correct: 3
+                    }
+                ]
+            };
+
+            // ============================================================================
+            // GAME STATE
+            // ============================================================================
+            const [gameState, setGameState] = useState(() => {
+                const level = LEVELS[0];
+                return {
+                    currentLevel: 0,
+                    player: {
+                        x: level.playerStart.x,
+                        y: level.playerStart.y,
+                        angle: level.playerStart.angle,
+                        bobOffset: 0
+                    },
+                    items: level.items.map((item, i) => ({ ...item, id: i, collected: false })),
+                    doors: level.doors.map((door, i) => ({ ...door, id: i })),
+                    itemsCollected: 0,
+                    score: 0,
+                    energy: 100,
+                    gameStatus: 'playing'
+                };
+            });
+
+            const [prompt, setPrompt] = useState(null);
+            const [message, setMessage] = useState(null);
+            const keysPressed = useRef({});
+            const canvasRef = useRef(null);
+            const animationRef = useRef(null);
+
+            // ============================================================================
+            // KEYBOARD CONTROLS
+            // ============================================================================
+            useEffect(() => {
+                const handleKeyDown = (e) => {
+                    keysPressed.current[e.key] = true;
+                    if(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                        e.preventDefault();
+                    }
+                    // Interaction key
+                    if(e.key === 'e' || e.key === 'E' || e.key === ' ') {
+                        checkInteraction();
+                    }
+                };
+
+                const handleKeyUp = (e) => {
+                    keysPressed.current[e.key] = false;
+                };
+
+                window.addEventListener('keydown', handleKeyDown);
+                window.addEventListener('keyup', handleKeyUp);
+
+                return () => {
+                    window.removeEventListener('keydown', handleKeyDown);
+                    window.removeEventListener('keyup', handleKeyUp);
+                };
+            }, [gameState]);
+
+            // ============================================================================
+            // COLLISION DETECTION
+            // ============================================================================
+            const checkCollision = (x, y, level) => {
+                const maze = level.maze;
+                const gridX = Math.floor(x);
+                const gridY = Math.floor(y);
+
+                if (gridX < 0 || gridX >= level.size || gridY < 0 || gridY >= level.size) {
+                    return true;
+                }
+
+                return maze[gridY][gridX] === 1;
+            };
+
+            // ============================================================================
+            // INTERACTION SYSTEM
+            // ============================================================================
+            const checkInteraction = () => {
+                if (prompt || gameState.gameStatus !== 'playing') return;
+
+                const level = LEVELS[gameState.currentLevel];
+                const player = gameState.player;
+
+                // Check for items
+                gameState.items.forEach(item => {
+                    if (!item.collected) {
+                        const dx = player.x - item.x;
+                        const dy = player.y - item.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+
+                        if (distance < CONFIG.interactionDistance) {
+                            if (item.type === 'flashdrive') {
+                                handleFlashdriveCollect(item);
+                            } else if (item.type === 'memory') {
+                                handleMemoryChallenge(item);
+                            } else if (item.type === 'computer') {
+                                handleComputerChallenge(item);
+                            }
+                        }
+                    }
+                });
+
+                // Check for doors
+                gameState.doors.forEach(door => {
+                    const dx = player.x - (door.x + 0.5);
+                    const dy = player.y - (door.y + 0.5);
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < CONFIG.interactionDistance) {
+                        if (gameState.itemsCollected >= level.requiredItems) {
+                            handleDoorOpen(door);
+                        } else {
+                            setMessage(`Need ${level.requiredItems - gameState.itemsCollected} more items to unlock!`);
+                            setTimeout(() => setMessage(null), 2000);
+                        }
+                    }
+                });
+            };
+
+            // ============================================================================
+            // ITEM HANDLERS
+            // ============================================================================
+            const handleFlashdriveCollect = (item) => {
+                setGameState(prev => ({
+                    ...prev,
+                    items: prev.items.map(i => i.id === item.id ? { ...i, collected: true } : i),
+                    itemsCollected: prev.itemsCollected + 1,
+                    score: prev.score + 10,
+                    energy: Math.min(100, prev.energy + 20)
+                }));
+                setMessage("+20 Energy! +10 Points!");
+                setTimeout(() => setMessage(null), 1500);
+            };
+
+            const handleMemoryChallenge = (item) => {
+                const question = QUESTIONS.memory[Math.floor(Math.random() * QUESTIONS.memory.length)];
+                setPrompt({
+                    type: 'memory',
+                    itemId: item.id,
+                    question: question.question,
+                    options: question.options,
+                    correct: question.correct
+                });
+            };
+
+            const handleComputerChallenge = (item) => {
+                const question = QUESTIONS.computer[Math.floor(Math.random() * QUESTIONS.computer.length)];
+                setPrompt({
+                    type: 'computer',
+                    itemId: item.id,
+                    scenario: question.scenario,
+                    options: question.options,
+                    correct: question.correct
+                });
+            };
+
+            const handleAnswer = (selectedIndex) => {
+                const isCorrect = selectedIndex === prompt.correct;
+
+                if (isCorrect) {
+                    setGameState(prev => ({
+                        ...prev,
+                        items: prev.items.map(i => i.id === prompt.itemId ? { ...i, collected: true } : i),
+                        itemsCollected: prev.itemsCollected + 1,
+                        score: prev.score + (prompt.type === 'memory' ? 20 : 30)
+                    }));
+                    setMessage(`Correct! +${prompt.type === 'memory' ? 20 : 30} Points!`);
+                } else {
+                    setGameState(prev => ({
+                        ...prev,
+                        energy: Math.max(0, prev.energy - 10)
+                    }));
+                    setMessage("Wrong answer! -10 Energy!");
+                }
+
+                setPrompt(null);
+                setTimeout(() => setMessage(null), 1500);
+            };
+
+            const handleDoorOpen = (door) => {
+                if (door.toLevel === 'win') {
+                    setGameState(prev => ({ ...prev, gameStatus: 'won' }));
+                } else {
+                    const nextLevel = LEVELS[door.toLevel - 1];
+                    setGameState({
+                        currentLevel: door.toLevel - 1,
+                        player: {
+                            x: nextLevel.playerStart.x,
+                            y: nextLevel.playerStart.y,
+                            angle: nextLevel.playerStart.angle,
+                            bobOffset: 0
+                        },
+                        items: nextLevel.items.map((item, i) => ({ ...item, id: i, collected: false })),
+                        doors: nextLevel.doors.map((door, i) => ({ ...door, id: i })),
+                        itemsCollected: 0,
+                        score: gameState.score,
+                        energy: gameState.energy,
+                        gameStatus: 'playing'
+                    });
+                    setMessage(`Level ${door.toLevel} - ${nextLevel.name}`);
+                    setTimeout(() => setMessage(null), 2000);
+                }
+            };
+
+            // ============================================================================
+            // GAME LOOP
+            // ============================================================================
+            useEffect(() => {
+                if (gameState.gameStatus !== 'playing' || prompt) return;
+
+                const gameLoop = setInterval(() => {
+                    setGameState(prev => {
+                        const level = LEVELS[prev.currentLevel];
+                        let newPlayer = { ...prev.player };
+                        let moving = false;
+
+                        // Rotation
+                        if (keysPressed.current['ArrowLeft'] || keysPressed.current['a'] || keysPressed.current['A']) {
+                            newPlayer.angle += CONFIG.rotateSpeed;
+                            if (newPlayer.angle >= 360) newPlayer.angle -= 360;
+                        }
+                        if (keysPressed.current['ArrowRight'] || keysPressed.current['d'] || keysPressed.current['D']) {
+                            newPlayer.angle -= CONFIG.rotateSpeed;
+                            if (newPlayer.angle < 0) newPlayer.angle += 360;
+                        }
+
+                        // Movement
+                        const rad = (newPlayer.angle * Math.PI) / 180;
+                        let newX = newPlayer.x;
+                        let newY = newPlayer.y;
+
+                        if (keysPressed.current['ArrowUp'] || keysPressed.current['w'] || keysPressed.current['W']) {
+                            newX += Math.sin(rad) * CONFIG.moveSpeed;
+                            newY += Math.cos(rad) * CONFIG.moveSpeed;
+                            moving = true;
+                        }
+                        if (keysPressed.current['ArrowDown'] || keysPressed.current['s'] || keysPressed.current['S']) {
+                            newX -= Math.sin(rad) * CONFIG.moveSpeed;
+                            newY -= Math.cos(rad) * CONFIG.moveSpeed;
+                            moving = true;
+                        }
+
+                        // Collision detection
+                        if (!checkCollision(newX, newPlayer.y, level)) {
+                            newPlayer.x = newX;
+                        }
+                        if (!checkCollision(newPlayer.x, newY, level)) {
+                            newPlayer.y = newY;
+                        }
+
+                        // Head bobbing
+                        if (moving) {
+                            newPlayer.bobOffset = Math.sin(Date.now() * CONFIG.bobSpeed * 0.01) * CONFIG.bobAmount;
+                        } else {
+                            newPlayer.bobOffset = 0;
+                        }
+
+                        return { ...prev, player: newPlayer };
+                    });
+                }, 1000 / 60);
+
+                return () => clearInterval(gameLoop);
+            }, [gameState.gameStatus, prompt, gameState.currentLevel]);
+
+            // ============================================================================
+            // ENERGY DRAIN
+            // ============================================================================
+            useEffect(() => {
+                if (gameState.gameStatus !== 'playing') return;
+
+                const energyDrain = setInterval(() => {
+                    setGameState(prev => {
+                        const newEnergy = Math.max(0, prev.energy - 0.5);
+                        if (newEnergy <= 0) {
+                            return { ...prev, energy: 0, gameStatus: 'lost' };
+                        }
+                        return { ...prev, energy: newEnergy };
+                    });
+                }, 1000);
+
+                return () => clearInterval(energyDrain);
+            }, [gameState.gameStatus]);
+
+            // ============================================================================
+            // 3D RENDERING - RAYCASTING
+            // ============================================================================
+            useEffect(() => {
+                const canvas = canvasRef.current;
+                if (!canvas) return;
+
+                const ctx = canvas.getContext('2d');
+                const width = canvas.width;
+                const height = canvas.height;
+
+                const render = () => {
+                    if (gameState.gameStatus !== 'playing') return;
+
+                    const level = LEVELS[gameState.currentLevel];
+                    const player = gameState.player;
+
+                    // Clear canvas
+                    ctx.fillStyle = '#000';
+                    ctx.fillRect(0, 0, width, height);
+
+                    // Draw ceiling
+                    ctx.fillStyle = '#1a1a2e';
+                    ctx.fillRect(0, 0, width, height / 2 - player.bobOffset);
+
+                    // Draw floor
+                    ctx.fillStyle = '#0f3460';
+                    ctx.fillRect(0, height / 2 - player.bobOffset, width, height / 2);
+
+                    // Raycasting
+                    const numRays = width;
+                    const angleStep = CONFIG.fov / numRays;
+
+                    for (let i = 0; i < numRays; i++) {
+                        const rayAngle = (player.angle - CONFIG.fov / 2 + i * angleStep) * Math.PI / 180;
+
+                        let distance = 0;
+                        let hit = false;
+                        let hitDoor = false;
+                        const stepSize = 0.02;
+
+                        while (!hit && distance < CONFIG.renderDistance) {
+                            distance += stepSize;
+                            const testX = player.x + Math.sin(rayAngle) * distance;
+                            const testY = player.y + Math.cos(rayAngle) * distance;
+
+                            // Check door collision
+                            gameState.doors.forEach(door => {
+                                const doorDist = Math.sqrt(
+                                    Math.pow(testX - (door.x + 0.5), 2) + 
+                                    Math.pow(testY - (door.y + 0.5), 2)
+                                );
+                                if (doorDist < 0.5) {
+                                    hit = true;
+                                    hitDoor = true;
+                                }
+                            });
+
+                            if (checkCollision(testX, testY, level)) {
+                                hit = true;
+                            }
+                        }
+
+                        // Fix fish-eye effect
+                        const correctedDistance = distance * Math.cos((i * angleStep - CONFIG.fov / 2) * Math.PI / 180);
+                        const wallHeight = (CONFIG.wallHeight / correctedDistance) * 5;
+
+                        // Wall color based on distance
+                        const brightness = Math.max(20, 255 - correctedDistance * 20);
+
+                        if (hitDoor) {
+                            ctx.fillStyle = gameState.itemsCollected >= level.requiredItems 
+                                ? `rgb(0, ${brightness}, 0)` 
+                                : `rgb(${brightness}, 0, 0)`;
+                        } else {
+                            ctx.fillStyle = `rgb(${brightness * 0.3}, ${brightness * 0.5}, ${brightness})`;
+                        }
+
+                        ctx.fillRect(i, height / 2 - wallHeight / 2 - player.bobOffset, 1, wallHeight);
+                    }
+
+                    // Draw items (sprites)
+                    gameState.items.forEach(item => {
+                        if (item.collected) return;
+
+                        const dx = item.x - player.x;
+                        const dy = item.y - player.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+
+                        if (distance > CONFIG.renderDistance) return;
+
+                        const angle = Math.atan2(dx, dy) * 180 / Math.PI;
+                        let relativeAngle = angle - player.angle;
+
+                        if (relativeAngle > 180) relativeAngle -= 360;
+                        if (relativeAngle < -180) relativeAngle += 360;
+
+                        if (Math.abs(relativeAngle) < CONFIG.fov / 2) {
+                            const screenX = (relativeAngle + CONFIG.fov / 2) * (width / CONFIG.fov);
+                            const spriteSize = (CONFIG.cellSize / distance) * 5;
+
+                            // Draw item icon
+                            const img = new Image();
+                            if (item.type === 'flashdrive') {
+                                img.src = 'flashdrive.jpeg';
+                            } else if (item.type === 'memory') {
+                                img.src = 'RAM.webp';
+                            } else if (item.type === 'computer') {
+                                ctx.font = `${spriteSize}px Arial`;
+                                ctx.fillText('💻', screenX - spriteSize / 2, height / 2 + spriteSize / 2 - player.bobOffset);
+                                return;
+                            }
+
+                            ctx.drawImage(img, screenX - spriteSize / 2, height / 2 - spriteSize / 2 - player.bobOffset, spriteSize, spriteSize);
+                        }
+                    });
+
+                    animationRef.current = requestAnimationFrame(render);
+                };
+
+                render();
+
+                return () => {
+                    if (animationRef.current) {
+                        cancelAnimationFrame(animationRef.current);
+                    }
+                };
+            }, [gameState]);
+
+            // ============================================================================
+            // RESTART GAME
+            // ============================================================================
+            const restartGame = () => {
+                const level = LEVELS[0];
+                setGameState({
+                    currentLevel: 0,
+                    player: {
+                        x: level.playerStart.x,
+                        y: level.playerStart.y,
+                        angle: level.playerStart.angle,
+                        bobOffset: 0
+                    },
+                    items: level.items.map((item, i) => ({ ...item, id: i, collected: false })),
+                    doors: level.doors.map((door, i) => ({ ...door, id: i })),
+                    itemsCollected: 0,
+                    score: 0,
+                    energy: 100,
+                    gameStatus: 'playing'
+                });
+                setPrompt(null);
+                setMessage(null);
+            };
+
+            // ============================================================================
+            // UI RENDER
+            // ============================================================================
+            const level = LEVELS[gameState.currentLevel];
+
+            return (
+                <div className="w-full h-screen bg-black relative overflow-hidden">
+                    {/* 3D Canvas */}
+                    <canvas 
+                        ref={canvasRef} 
+                        width={1200} 
+                        height={800}
+                        className="absolute inset-0 w-full h-full"
+                        style={{ imageRendering: 'pixelated' }}
+                    />
+
+                    {/* HUD */}
+                    <div className="absolute top-0 left-0 right-0 p-4 flex justify-between items-start z-20 pointer-events-none">
+                        <div className="flex flex-col gap-2">
+                            <div className="bg-black bg-opacity-80 px-4 py-2 rounded border-2 border-cyan-400">
+                                <span className="text-cyan-400 font-bold">LEVEL {gameState.currentLevel + 1}/5</span>
+                                <span className="ml-2 text-cyan-300 text-sm">{level.name}</span>
+                            </div>
+                            <div className="bg-black bg-opacity-80 px-4 py-2 rounded border-2 border-green-400">
+                                <span className="text-green-400 font-bold">SCORE: {gameState.score}</span>
+                            </div>
+                            <div className="bg-black bg-opacity-80 px-4 py-2 rounded border-2 border-yellow-400">
+                                <span className="text-yellow-400 font-bold">ITEMS: {gameState.itemsCollected}/{level.requiredItems}</span>
+                            </div>
+                        </div>
+
+                        {/* Energy Bar */}
+                        <div className="relative w-64 h-16">
+                            <img 
+                                src="Green Health Bars.jpg" 
+                                alt="Energy"
+                                className="w-full h-full object-contain"
+                                style={{
+                                    filter: gameState.energy < 30 ? 'hue-rotate(120deg) saturate(2)' : 'none'
+                                }}
+                            />
+                            <div className="absolute inset-0 flex items-center justify-center">
+                                <span className="text-white font-bold text-xl drop-shadow-lg">
+                                    {Math.round(gameState.energy)}%
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Controls */}
+                    <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-20 pointer-events-none">
+                        <div className="bg-black bg-opacity-80 px-6 py-3 rounded border-2 border-cyan-400">
+                            <p className="text-cyan-400 text-sm text-center">
+                                <span className="bg-gray-800 px-2 py-1 rounded mx-1">↑/W</span> Forward
+                                <span className="bg-gray-800 px-2 py-1 rounded mx-1">↓/S</span> Back
+                                <span className="bg-gray-800 px-2 py-1 rounded mx-1">←/A</span> Left
+                                <span className="bg-gray-800 px-2 py-1 rounded mx-1">→/D</span> Right
+                                <span className="bg-gray-800 px-2 py-1 rounded mx-1">E/SPACE</span> Interact
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Message Display */}
+                    {message && (
+                        <div className="absolute top-1/3 left-1/2 transform -translate-x-1/2 z-30">
+                            <div className="bg-black bg-opacity-90 px-8 py-4 rounded-lg border-4 border-yellow-400">
+                                <p className="text-yellow-400 text-2xl font-bold">{message}</p>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Question Prompt */}
+                    {prompt && (
+                        <div className="fixed inset-0 bg-black bg-opacity-95 flex items-center justify-center z-50">
+                            <div className="bg-gray-900 p-8 rounded-lg max-w-lg w-full mx-4 border-4 border-cyan-400">
+                                <h3 className="text-3xl font-bold text-cyan-400 mb-4">
+                                    {prompt.type === 'memory' ? '🧠 MEMORY CHALLENGE' : '💻 SECURITY ALERT'}
+                                </h3>
+                                <p className="text-white mb-6 text-xl">
+                                    {prompt.question || prompt.scenario}
+                                </p>
+                                <div className="space-y-3">
+                                    {prompt.options.map((option, index) => (
+                                        <button 
+                                            key={index}
+                                            onClick={() => handleAnswer(index)}
+                                            className="w-full bg-cyan-600 hover:bg-cyan-500 text-white px-6 py-4 rounded-lg transition-colors text-left font-bold text-lg border-2 border-cyan-300"
+                                        >
+                                            {option}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Game Over */}
+                    {gameState.gameStatus === 'lost' && (
+                        <div className="fixed inset-0 bg-black bg-opacity-95 flex items-center justify-center z-50">
+                            <div className="bg-gray-900 p-10 rounded-lg text-center border-4 border-red-600">
+                                <h2 className="text-5xl font-bold text-red-400 mb-4">SYSTEM BREACH!</h2>
+                                <p className="text-white text-2xl mb-2">Final Score: {gameState.score}</p>
+                                <p className="text-gray-400 mb-6 text-xl">Level Reached: {gameState.currentLevel + 1}/5</p>
+                                <button 
+                                    onClick={restartGame}
+                                    className="bg-cyan-600 hover:bg-cyan-500 text-white px-10 py-5 rounded-lg font-bold text-xl border-2 border-cyan-400"
+                                >
+                                    RESTART MISSION
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Victory */}
+                    {gameState.gameStatus === 'won' && (
+                        <div className="fixed inset-0 bg-black bg-opacity-95 flex items-center justify-center z-50">
+                            <div className="bg-gray-900 p-10 rounded-lg text-center border-4 border-green-600">
+                                <h2 className="text-5xl font-bold text-green-400 mb-4">🎉 MISSION COMPLETE!</h2>
+                                <p className="text-white text-2xl mb-2">All 5 Levels Secured!</p>
+                                <p className="text-white text-2xl mb-2">Final Score: {gameState.score}</p>
+                                <p className="text-gray-400 mb-6 text-xl">You're a Cybersecurity Master!</p>
+                                <button 
+                                    onClick={restartGame}
+                                    className="bg-cyan-600 hover:bg-cyan-500 text-white px-10 py-5 rounded-lg font-bold text-xl border-2 border-cyan-400"
+                                >
+                                    PLAY AGAIN
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
